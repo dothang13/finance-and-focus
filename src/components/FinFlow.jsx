@@ -382,23 +382,17 @@ export default function FinFlow({ transactions, setTransactions }) {
     <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px 60px' }}>
       
       {/* Top Header & Action */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '16px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: '600', color: '#FFFFFF', letterSpacing: '-0.02em' }}>Tài chính cá nhân</h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Theo dõi dòng tiền tự động theo từng tháng • Kiểm soát hạn mức ngân sách 50/30/20
-          </p>
-        </div>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', flexWrap: 'wrap', gap: '16px' }}>
+        <h2 style={{ fontSize: '1.45rem', fontWeight: '700', color: '#FFFFFF', letterSpacing: '-0.025em' }}>Tài chính</h2>
 
         <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
           <button
             onClick={() => { sound.playClick(); setShowAdvisor(true); }}
             className="btn-ghost"
             style={{ padding: '8px 14px' }}
-            title="Nhập lương và trọ để gợi ý phân bổ chi tiêu sinh hoạt"
           >
             <Calculator size={15} color="var(--accent-emerald)" />
-            <span>Gợi ý phân bổ chi tiêu</span>
+            <span>Phân bổ ngân sách</span>
           </button>
 
           <button onClick={() => openAddForDate(defaultDateForCurrentView)} className="btn-solid">
@@ -564,35 +558,22 @@ export default function FinFlow({ transactions, setTransactions }) {
 
       </div>
 
-      {/* Auto-Reset Welcome Banner when entering a new month with 0 transactions */}
+      {/* Empty state for current month */}
       {isCurrentMonth && selectedMonthTransactions.length === 0 && (
-        <div style={{
-          padding: '16px 20px',
-          borderRadius: 'var(--radius-md)',
-          background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(59, 130, 246, 0.06) 100%)',
-          border: '1px solid rgba(16, 185, 129, 0.25)',
-          marginBottom: '24px',
+        <div className="zen-card" style={{
+          padding: '14px 20px',
+          marginBottom: '20px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
           gap: '12px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ width: '38px', height: '38px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Sparkles size={18} color="var(--accent-emerald)" />
-            </div>
-            <div>
-              <div style={{ fontSize: '0.92rem', fontWeight: '600', color: '#FFFFFF' }}>
-                Tháng mới đã bắt đầu • Dữ liệu đã tự động làm mới!
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                Các chỉ số thu, chi, và hạn mức 50/30/20 đã tự động reset về 0đ cho Tháng {calMonth.month + 1}/{calMonth.year}. Số dư tích lũy ví ({formatVND(stats.allTimeNet)}) luôn được bảo toàn.
-              </div>
-            </div>
+          <div style={{ fontSize: '0.86rem', color: 'var(--text-secondary)' }}>
+            Chưa có giao dịch trong Tháng {calMonth.month + 1}/{calMonth.year} • Ví khả dụng: <strong className="font-mono" style={{ color: '#FFFFFF' }}>{formatVND(stats.allTimeSpendable)}</strong>
           </div>
           <button onClick={() => openAddForDate(todayStr)} className="btn-solid" style={{ fontSize: '0.78rem', padding: '7px 14px' }}>
-            + Ghi nhận khoản đầu tiên
+            + Thêm giao dịch
           </button>
         </div>
       )}
@@ -644,133 +625,93 @@ export default function FinFlow({ transactions, setTransactions }) {
       </div>
 
       {/* Metrics Row - Scoped specifically to chosen month */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '20px' }}>
         
         <div className="zen-card zen-card-blue" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-            {scope === 'month' ? `THU NHẬP THÁNG ${calMonth.month + 1}` : 'TỔNG THU NHẬP'}
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '0.03em' }}>
+            {scope === 'month' ? `THU NHẬP T${calMonth.month + 1}` : 'TỔNG THU NHẬP'}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: '#60A5FA', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#60A5FA', marginTop: '8px' }}>
             {formatVND(stats.income)}
-          </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            {scope === 'month' ? `Lương & nguồn thu tháng ${calMonth.month + 1}` : 'Tất cả nguồn thu'}
           </div>
         </div>
 
         <div className="zen-card zen-card-rose" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-            {scope === 'month' ? `CHI TIÊU THÁNG ${calMonth.month + 1}` : 'TỔNG CHI TIÊU'}
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '0.03em' }}>
+            {scope === 'month' ? `CHI TIÊU T${calMonth.month + 1}` : 'TỔNG CHI TIÊU'}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: '#FB7185', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#FB7185', marginTop: '8px' }}>
             {formatVND(stats.expense)}
-          </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Thiết yếu & Mong muốn
           </div>
         </div>
 
         <div className="zen-card zen-card-emerald" style={{ padding: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-              {scope === 'month' ? `DƯ KHẢ DỤNG THÁNG ${calMonth.month + 1}` : 'DƯ KHẢ DỤNG CHI TIÊU'}
-            </div>
-            {stats.savings > 0 && (
-              <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(167, 139, 250, 0.15)', color: '#A78BFA' }}>
-                Đã trừ tiết kiệm
-              </span>
-            )}
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '0.03em' }}>
+            {scope === 'month' ? `DƯ KHẢ DỤNG T${calMonth.month + 1}` : 'DƯ KHẢ DỤNG'}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: stats.net >= 0 ? 'var(--accent-emerald)' : '#FB7185', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: stats.net >= 0 ? 'var(--accent-emerald)' : '#FB7185', marginTop: '8px' }}>
             {stats.net >= 0 ? '+' : ''}{formatVND(stats.net)}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            {stats.savings > 0 ? (
-              <span>Đã cất tiết kiệm: <strong className="font-mono" style={{ color: '#A78BFA' }}>-{formatVND(stats.savings)}</strong></span>
-            ) : (
-              <span>Thu - Chi (Chưa trích tiết kiệm)</span>
-            )}
-          </div>
-          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '3px' }}>
-            Ví khả dụng: <strong className="font-mono" style={{ color: '#FFFFFF' }}>{formatVND(stats.allTimeSpendable)}</strong>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
+            Tổng ví: <strong className="font-mono" style={{ color: '#FFFFFF' }}>{formatVND(stats.allTimeSpendable)}</strong>
           </div>
         </div>
 
         <div className="zen-card zen-card-violet" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
-            {scope === 'month' ? `TIẾT KIỆM THÁNG ${calMonth.month + 1}` : 'ĐÃ TIẾT KIỆM'}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600', letterSpacing: '0.03em' }}>
+              {scope === 'month' ? `TIẾT KIỆM T${calMonth.month + 1}` : 'SỔ TIẾT KIỆM'}
+            </div>
+            {stats.rate > 0 && (
+              <span className="font-mono" style={{ fontSize: '0.7rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(167, 139, 250, 0.16)', color: '#C4B5FD', fontWeight: '600' }}>
+                {stats.rate}%
+              </span>
+            )}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: '#C4B5FD', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#C4B5FD', marginTop: '8px' }}>
             {formatVND(stats.savings)}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Tỷ lệ: {stats.rate}% thu nhập {scope === 'month' ? `tháng ${calMonth.month + 1}` : ''}
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
+            Tổng sổ: <strong className="font-mono" style={{ color: '#FFFFFF' }}>{formatVND(stats.allTimeSavings)}</strong>
           </div>
         </div>
 
       </div>
 
-      {/* Daily Spending Runway (Chỉ dẫn hạn mức chi tiêu hàng ngày còn lại) */}
+      {/* Compact Daily Spending Runway */}
       {isCurrentMonth && scope === 'month' && (
         <div style={{
-          padding: '14px 20px',
+          padding: '12px 18px',
           borderRadius: 'var(--radius-md)',
-          background: stats.net >= 0
-            ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(59, 130, 246, 0.04) 100%)'
-            : 'linear-gradient(135deg, rgba(239, 68, 68, 0.1) 0%, rgba(245, 158, 11, 0.04) 100%)',
-          border: stats.net >= 0 ? '1px solid rgba(16, 185, 129, 0.25)' : '1px solid rgba(239, 68, 68, 0.3)',
+          background: stats.net >= 0 ? 'rgba(16, 185, 129, 0.08)' : 'rgba(239, 68, 68, 0.1)',
+          border: stats.net >= 0 ? '1px solid rgba(16, 185, 129, 0.24)' : '1px solid rgba(239, 68, 68, 0.28)',
           marginBottom: '24px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: '12px'
+          gap: '10px'
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '50%',
-              background: stats.net >= 0 ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0
-            }}>
-              <Zap size={18} color={stats.net >= 0 ? 'var(--accent-emerald)' : '#EF4444'} />
-            </div>
-            <div>
-              <div style={{ fontSize: '0.9rem', fontWeight: '600', color: '#FFFFFF' }}>
-                {stats.net >= 0 ? (
-                  <>
-                    Hạn mức tiêu mỗi ngày: <span className="font-mono" style={{ color: 'var(--accent-emerald)' }}>~{formatVND(stats.dailyBudgetRemaining)}/ngày</span>
-                  </>
-                ) : (
-                  <>
-                    ⚠️ Đã âm ngân sách tháng: <span className="font-mono" style={{ color: '#EF4444' }}>-{formatVND(Math.abs(stats.net))}</span>
-                  </>
-                )}
-              </div>
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                {stats.net >= 0 ? (
-                  <>
-                    Sau khi trừ chi tiêu ({formatVND(stats.expense)}) và trích tiết kiệm ({formatVND(stats.savings)}), bạn còn <strong>{formatVND(stats.net)}</strong> an toàn để tiêu cho <strong>{stats.daysRemaining} ngày</strong> còn lại của tháng.
-                  </>
-                ) : (
-                  <>
-                    Tổng chi tiêu và tiết kiệm đã vượt quá thu nhập tháng. Hãy siết chặt các khoản chi "Mong muốn" từ hôm nay!
-                  </>
-                )}
-              </div>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.86rem', color: '#FFFFFF' }}>
+            <Zap size={16} color={stats.net >= 0 ? 'var(--accent-emerald)' : '#FB7185'} />
+            {stats.net >= 0 ? (
+              <span>
+                Định mức chi tiêu: <strong className="font-mono" style={{ color: 'var(--accent-emerald)' }}>~{formatVND(stats.dailyBudgetRemaining)}/ngày</strong>
+                <span style={{ color: 'var(--text-secondary)', fontSize: '0.8rem' }}> • {stats.daysRemaining} ngày còn lại</span>
+              </span>
+            ) : (
+              <span>
+                Âm ngân sách tháng: <strong className="font-mono" style={{ color: '#FB7185' }}>-{formatVND(Math.abs(stats.net))}</strong>
+              </span>
+            )}
           </div>
 
           <button
             onClick={() => { sound.playClick(); setShowAdvisor(true); }}
             className="btn-ghost"
-            style={{ fontSize: '0.76rem', padding: '6px 12px', color: 'var(--accent-emerald)' }}
+            style={{ fontSize: '0.75rem', padding: '5px 10px', color: 'var(--accent-emerald)' }}
           >
-            Gợi ý cân đối ngân sách →
+            Phân bổ ngân sách →
           </button>
         </div>
       )}

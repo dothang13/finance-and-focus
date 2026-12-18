@@ -217,14 +217,92 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     setShowModal(true);
   };
 
+  const buildDebtTx = (txId, debtType, source, personName, amt, txDate, txNote) => {
+    if (source === 'none') return null;
+    if (debtType === 'lend') {
+      if (source === 'savings') {
+        return {
+          id: txId,
+          date: txDate,
+          type: 'Tiết kiệm',
+          fundAction: 'withdraw',
+          category: 'Rút tiết kiệm cho mượn',
+          group: 'Tiết kiệm',
+          amount: amt,
+          method: 'Quỹ tiết kiệm',
+          note: `Cho ${personName} mượn${txNote ? `: ${txNote}` : ''}`
+        };
+      }
+      return {
+        id: txId,
+        date: txDate,
+        type: 'Chi',
+        category: 'Cho mượn / Ứng tiền',
+        group: 'Cho mượn',
+        amount: amt,
+        method: 'Chuyển khoản',
+        note: `Cho ${personName} mượn${txNote ? `: ${txNote}` : ''}`
+      };
+    }
+    if (source === 'savings') {
+      return {
+        id: txId,
+        date: txDate,
+        type: 'Tiết kiệm',
+        fundAction: 'return',
+        category: 'Đi mượn (Vào tiết kiệm)',
+        group: 'Tiết kiệm',
+        amount: amt,
+        method: 'Quỹ tiết kiệm',
+        note: `Mượn ${personName}${txNote ? `: ${txNote}` : ''}`
+      };
+    }
+    return {
+      id: txId,
+      date: txDate,
+      type: 'Thu',
+      category: 'Đi mượn / Vay tạm',
+      group: 'Thu nhập',
+      amount: amt,
+      method: 'Chuyển khoản',
+      note: `Mượn ${personName}${txNote ? `: ${txNote}` : ''}`
+    };
+  };
+
   const handleSaveDebt = (e) => {
     e.preventDefault();
     const numAmount = parseDots(amountStr);
     if (!person.trim() || numAmount <= 0) return;
 
     sound.playClick();
+    const cleanPerson = person.trim();
+    const cleanNote = note.trim();
 
     if (editingDebt) {
+      let linkedTxId = editingDebt.linkedTxId || null;
+
+      if (setTransactions) {
+        const currentTxs = transactions || [];
+        const hasLinked = linkedTxId && currentTxs.some(t => t.id === linkedTxId);
+
+        if (fundSource === 'none') {
+          if (hasLinked) {
+            setTransactions(currentTxs.filter(t => t.id !== linkedTxId));
+          }
+          linkedTxId = null;
+        } else if (hasLinked) {
+          const updatedTx = buildDebtTx(linkedTxId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
+          setTransactions(currentTxs.map(t => t.id === linkedTxId ? updatedTx : t));
+        } else if (fundSource !== (editingDebt.fundSource || 'none')) {
+          const newTxId = `tx_debt_${Date.now()}`;
+          const newTx = buildDebtTx(newTxId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
+          if (newTx) {
+            setTransactions([newTx, ...currentTxs]);
+            linkedTxId = newTxId;
+          }
+        }
+      }
+
       setDebts(debts.map(d => {
         if (d.id !== editingDebt.id) return d;
         const paid = Number(d.paidAmount) || 0;
@@ -232,96 +310,43 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
         return {
           ...d,
           type,
-          person: person.trim(),
+          person: cleanPerson,
           amount: numAmount,
           date,
           dueDate,
-          note: note.trim(),
+          note: cleanNote,
           fundSource,
+          linkedTxId,
           status: isSettled ? 'settled' : 'active',
           settledAt: isSettled ? (d.settledAt || getTodayStr()) : null
         };
       }));
-      showToastMsg(`Đã cập nhật khoản ${type === 'lend' ? 'cho mượn' : 'đi mượn'} với ${person.trim()}`);
+      showToastMsg(`Đã cập nhật: ${cleanPerson}`);
     } else {
+      const txId = fundSource !== 'none' ? `tx_debt_${Date.now()}` : null;
       const newDebt = {
         id: `debt_${Date.now()}`,
         type,
-        person: person.trim(),
+        person: cleanPerson,
         amount: numAmount,
         paidAmount: 0,
         date,
         dueDate,
-        note: note.trim(),
+        note: cleanNote,
         fundSource,
+        linkedTxId: txId,
         status: 'active',
         settledAt: null,
         payments: []
       };
       setDebts([newDebt, ...debts]);
 
-      if (fundSource !== 'none' && setTransactions) {
-        let tx;
-        if (type === 'lend') {
-          if (fundSource === 'savings') {
-            tx = {
-              id: `tx_debt_${Date.now()}`,
-              date,
-              type: 'Tiết kiệm',
-              fundAction: 'withdraw',
-              category: 'Rút tiết kiệm cho mượn',
-              group: 'Tiết kiệm',
-              amount: numAmount,
-              method: 'Quỹ tiết kiệm',
-              note: `Trích tiết kiệm cho ${person.trim()} mượn${note.trim() ? `: ${note.trim()}` : ''}`
-            };
-          } else {
-            tx = {
-              id: `tx_debt_${Date.now()}`,
-              date,
-              type: 'Chi',
-              category: 'Cho mượn / Ứng tiền',
-              group: 'Cho mượn',
-              amount: numAmount,
-              method: 'Chuyển khoản',
-              note: `Cho ${person.trim()} mượn${note.trim() ? `: ${note.trim()}` : ''}`
-            };
-          }
-        } else {
-          if (fundSource === 'savings') {
-            tx = {
-              id: `tx_debt_${Date.now()}`,
-              date,
-              type: 'Tiết kiệm',
-              fundAction: 'return',
-              category: 'Đi mượn (Vào tiết kiệm)',
-              group: 'Tiết kiệm',
-              amount: numAmount,
-              method: 'Quỹ tiết kiệm',
-              note: `Mượn ${person.trim()} cất vào tiết kiệm${note.trim() ? `: ${note.trim()}` : ''}`
-            };
-          } else {
-            tx = {
-              id: `tx_debt_${Date.now()}`,
-              date,
-              type: 'Thu',
-              category: 'Đi mượn / Vay tạm',
-              group: 'Thu nhập',
-              amount: numAmount,
-              method: 'Chuyển khoản',
-              note: `Mượn ${person.trim()}${note.trim() ? `: ${note.trim()}` : ''}`
-            };
-          }
-        }
-        setTransactions([tx, ...(transactions || [])]);
+      if (txId && setTransactions) {
+        const tx = buildDebtTx(txId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
+        if (tx) setTransactions([tx, ...(transactions || [])]);
       }
 
-      const sourceLabel = fundSource === 'savings' ? 'Quỹ tiết kiệm' : fundSource === 'wallet' ? 'Số dư khả dụng' : null;
-      showToastMsg(
-        sourceLabel
-          ? `Đã ghi sổ & cập nhật ${sourceLabel}: ${type === 'lend' ? 'Cho' : 'Mượn'} ${person.trim()} ${formatVND(numAmount)}`
-          : `Đã ghi sổ ${type === 'lend' ? 'cho mượn' : 'đi mượn'}: ${person.trim()}`
-      );
+      showToastMsg(`Đã lưu: ${cleanPerson} • ${formatVND(numAmount)}`);
     }
 
     setShowModal(false);
@@ -518,32 +543,27 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
       )}
 
       {/* Top Header & Actions */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#FFFFFF', letterSpacing: '-0.025em' }}>
-              Sổ nợ & Cho mượn
-            </h2>
-            {stats.overdueCount > 0 && (
-              <span className="badge-pulse-danger">
-                <AlertTriangle size={12} />
-                {stats.overdueCount} quá hạn
-              </span>
-            )}
-          </div>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
-            Ghi chép rõ ràng từng khoản cho mượn & đi mượn • Không lo quên nợ, hỗ trợ trả từng phần & nhắc khéo
-          </p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: '700', color: '#FFFFFF', letterSpacing: '-0.025em' }}>
+            Sổ nợ
+          </h2>
+          {stats.overdueCount > 0 && (
+            <span className="badge-pulse-danger">
+              <AlertTriangle size={12} />
+              {stats.overdueCount} quá hạn
+            </span>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button onClick={() => openAddModal('borrow')} className="btn-ghost" style={{ borderColor: 'rgba(244, 63, 94, 0.3)', color: '#FDA4AF' }}>
             <ArrowDownLeft size={15} />
-            <span>Ghi đi mượn</span>
+            <span>Đi mượn</span>
           </button>
           <button onClick={() => openAddModal('lend')} className="btn-solid">
             <Plus size={15} />
-            <span>Ghi cho mượn</span>
+            <span>Cho mượn</span>
           </button>
         </div>
       </div>
@@ -725,22 +745,17 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
 
       {/* Debt List */}
       {filteredDebts.length === 0 ? (
-        <div className="zen-card" style={{ padding: '48px 24px', textAlign: 'center' }}>
-          <div style={{ width: '52px', height: '52px', borderRadius: '16px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-subtle)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '14px' }}>
-            <HandCoins size={24} color="var(--text-muted)" />
+        <div className="zen-card" style={{ padding: '44px 24px', textAlign: 'center' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-subtle)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+            <HandCoins size={22} color="var(--text-muted)" />
           </div>
-          <div style={{ fontSize: '1rem', fontWeight: '600', color: '#FFFFFF' }}>
-            {debts.length === 0 ? 'Sổ nợ đang trống trơn!' : 'Không tìm thấy khoản nào phù hợp'}
+          <div style={{ fontSize: '0.96rem', fontWeight: '600', color: '#FFFFFF' }}>
+            {debts.length === 0 ? 'Chưa có khoản nào' : 'Không có kết quả phù hợp'}
           </div>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: '6px', maxWidth: '400px', marginInline: 'auto' }}>
-            {debts.length === 0
-              ? 'Mỗi lần ứng tiền ăn trưa, cho bạn mượn tiền hay vay tạm ai đó, ghi ngay vào đây để không bao giờ quên nhé.'
-              : 'Thử đổi bộ lọc hoặc xoá từ khóa tìm kiếm xem sao.'}
-          </p>
           {debts.length === 0 && (
-            <button onClick={() => openAddModal('lend')} className="btn-solid" style={{ marginTop: '18px' }}>
+            <button onClick={() => openAddModal('lend')} className="btn-solid" style={{ marginTop: '14px' }}>
               <Plus size={15} />
-              <span>Ghi khoản cho mượn đầu tiên</span>
+              <span>Thêm khoản đầu tiên</span>
             </button>
           )}
         </div>
@@ -1158,68 +1173,60 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
                 />
               </div>
 
-              {/* Fund Source Selector */}
-              {!editingDebt && (
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                    {type === 'lend' ? 'Trích tiền từ nguồn nào?' : 'Cộng tiền đi mượn vào đâu?'}
-                  </label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                    {[
-                      {
-                        id: 'wallet',
-                        title: '💳 Sổ chi tiêu',
-                        sub: type === 'lend' ? 'Trừ số dư khả dụng' : 'Cộng số dư khả dụng',
-                        activeBg: 'rgba(59, 130, 246, 0.18)',
-                        activeBorder: 'rgba(59, 130, 246, 0.55)',
-                        activeColor: '#93C5FD'
-                      },
-                      {
-                        id: 'savings',
-                        title: '🐖 Quỹ tiết kiệm',
-                        sub: type === 'lend' ? 'Trừ tiền tiết kiệm' : 'Cất vào tiết kiệm',
-                        activeBg: 'rgba(167, 139, 250, 0.18)',
-                        activeBorder: 'rgba(167, 139, 250, 0.55)',
-                        activeColor: '#C4B5FD'
-                      },
-                      {
-                        id: 'none',
-                        title: '📝 Chỉ ghi sổ',
-                        sub: 'Không đổi số dư',
-                        activeBg: 'rgba(255, 255, 255, 0.1)',
-                        activeBorder: 'rgba(255, 255, 255, 0.35)',
-                        activeColor: '#FFFFFF'
-                      }
-                    ].map(opt => {
-                      const active = fundSource === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => { sound.playClick(); setFundSource(opt.id); }}
-                          style={{
-                            padding: '9px 8px',
-                            borderRadius: 'var(--radius-sm)',
-                            border: `1px solid ${active ? opt.activeBorder : 'var(--border-subtle)'}`,
-                            background: active ? opt.activeBg : 'rgba(255,255,255,0.02)',
-                            color: active ? opt.activeColor : 'var(--text-secondary)',
-                            cursor: 'pointer',
-                            textAlign: 'left',
-                            transition: 'all 0.15s ease'
-                          }}
-                        >
-                          <div style={{ fontSize: '0.76rem', fontWeight: '600', color: active ? '#FFFFFF' : '#D4D4D8' }}>
-                            {opt.title}
-                          </div>
-                          <div style={{ fontSize: '0.66rem', color: active ? opt.activeColor : 'var(--text-muted)', marginTop: '2px', lineHeight: '1.25' }}>
-                            {opt.sub}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+              {/* Fund Source Selector (cả Thêm mới & Chỉnh sửa) */}
+              <div>
+                <label style={{ display: 'block', fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                  {type === 'lend' ? 'Nguồn tiền' : 'Nơi nhận'}
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  {[
+                    {
+                      id: 'wallet',
+                      title: '💳 Sổ chi tiêu',
+                      activeBg: 'rgba(59, 130, 246, 0.18)',
+                      activeBorder: 'rgba(59, 130, 246, 0.55)',
+                      activeColor: '#93C5FD'
+                    },
+                    {
+                      id: 'savings',
+                      title: '🐖 Tiết kiệm',
+                      activeBg: 'rgba(167, 139, 250, 0.18)',
+                      activeBorder: 'rgba(167, 139, 250, 0.55)',
+                      activeColor: '#C4B5FD'
+                    },
+                    {
+                      id: 'none',
+                      title: '📝 Chỉ ghi sổ',
+                      activeBg: 'rgba(255, 255, 255, 0.1)',
+                      activeBorder: 'rgba(255, 255, 255, 0.35)',
+                      activeColor: '#FFFFFF'
+                    }
+                  ].map(opt => {
+                    const active = fundSource === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => { sound.playClick(); setFundSource(opt.id); }}
+                        style={{
+                          padding: '9px 8px',
+                          borderRadius: 'var(--radius-sm)',
+                          border: `1px solid ${active ? opt.activeBorder : 'var(--border-subtle)'}`,
+                          background: active ? opt.activeBg : 'rgba(255,255,255,0.02)',
+                          color: active ? '#FFFFFF' : '#A1A1AA',
+                          cursor: 'pointer',
+                          fontSize: '0.78rem',
+                          fontWeight: '600',
+                          textAlign: 'center',
+                          transition: 'all 0.15s ease'
+                        }}
+                      >
+                        {opt.title}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+              </div>
 
               <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
                 <button type="button" onClick={() => setShowModal(false)} className="btn-ghost" style={{ flex: 1 }}>
@@ -1320,12 +1327,12 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
                   <div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
                       <label style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
-                        {payingDebt.type === 'lend' ? 'Hoàn tiền thu được về đâu?' : 'Lấy tiền từ nguồn nào để trả?'}
+                        {payingDebt.type === 'lend' ? 'Hoàn về' : 'Trả từ'}
                       </label>
                       {payingDebt.fundSource && payingDebt.fundSource !== 'none' && (
                         <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-                          Nguồn gốc: <strong style={{ color: payingDebt.fundSource === 'savings' ? '#C4B5FD' : '#93C5FD' }}>
-                            {payingDebt.fundSource === 'savings' ? 'Quỹ tiết kiệm' : 'Ví chi tiêu'}
+                          Gốc: <strong style={{ color: payingDebt.fundSource === 'savings' ? '#C4B5FD' : '#93C5FD' }}>
+                            {payingDebt.fundSource === 'savings' ? 'Tiết kiệm' : 'Sổ chi tiêu'}
                           </strong>
                         </span>
                       )}
@@ -1334,27 +1341,21 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
                       {[
                         {
                           id: 'wallet',
-                          title: '💳 Số dư khả dụng',
-                          sub: payingDebt.type === 'lend' ? 'Cộng vào ví chi tiêu' : 'Trừ ví chi tiêu',
+                          title: '💳 Sổ chi tiêu',
                           activeBg: 'rgba(16, 185, 129, 0.16)',
-                          activeBorder: 'rgba(16, 185, 129, 0.55)',
-                          activeColor: '#6EE7B7'
+                          activeBorder: 'rgba(16, 185, 129, 0.55)'
                         },
                         {
                           id: 'savings',
-                          title: '🐖 Quỹ tiết kiệm',
-                          sub: payingDebt.type === 'lend' ? 'Hoàn lại tiết kiệm' : 'Trừ quỹ tiết kiệm',
+                          title: '🐖 Tiết kiệm',
                           activeBg: 'rgba(167, 139, 250, 0.18)',
-                          activeBorder: 'rgba(167, 139, 250, 0.55)',
-                          activeColor: '#C4B5FD'
+                          activeBorder: 'rgba(167, 139, 250, 0.55)'
                         },
                         {
                           id: 'none',
                           title: '📝 Chỉ ghi sổ',
-                          sub: 'Không đổi số dư',
                           activeBg: 'rgba(255, 255, 255, 0.1)',
-                          activeBorder: 'rgba(255, 255, 255, 0.35)',
-                          activeColor: '#FFFFFF'
+                          activeBorder: 'rgba(255, 255, 255, 0.35)'
                         }
                       ].map(opt => {
                         const active = payTarget === opt.id;
@@ -1368,18 +1369,15 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
                               borderRadius: 'var(--radius-sm)',
                               border: `1px solid ${active ? opt.activeBorder : 'var(--border-subtle)'}`,
                               background: active ? opt.activeBg : 'rgba(255,255,255,0.02)',
-                              color: active ? opt.activeColor : 'var(--text-secondary)',
+                              color: active ? '#FFFFFF' : '#A1A1AA',
                               cursor: 'pointer',
-                              textAlign: 'left',
+                              fontSize: '0.78rem',
+                              fontWeight: '600',
+                              textAlign: 'center',
                               transition: 'all 0.15s ease'
                             }}
                           >
-                            <div style={{ fontSize: '0.75rem', fontWeight: '600', color: active ? '#FFFFFF' : '#D4D4D8' }}>
-                              {opt.title}
-                            </div>
-                            <div style={{ fontSize: '0.66rem', color: active ? opt.activeColor : 'var(--text-muted)', marginTop: '2px', lineHeight: '1.25' }}>
-                              {opt.sub}
-                            </div>
+                            {opt.title}
                           </button>
                         );
                       })}
