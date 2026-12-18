@@ -269,6 +269,31 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     };
   };
 
+  // Tìm tất cả giao dịch liên kết với khoản nợ (bao gồm cả các khoản cũ chưa lưu linkedTxId)
+  const findRelatedDebtTxIds = (txs, debtObj) => {
+    const ids = new Set();
+    if (!debtObj || !Array.isArray(txs)) return ids;
+    if (debtObj.linkedTxId) ids.add(debtObj.linkedTxId);
+    const pName = (debtObj.person || '').trim().toLowerCase();
+    txs.forEach(t => {
+      if (!t || !t.id) return;
+      if (t.id === debtObj.linkedTxId) {
+        ids.add(t.id);
+        return;
+      }
+      if (
+        String(t.id).startsWith('tx_debt_') &&
+        t.date === debtObj.date &&
+        Number(t.amount) === Number(debtObj.amount) &&
+        pName &&
+        (t.note || '').toLowerCase().includes(pName)
+      ) {
+        ids.add(t.id);
+      }
+    });
+    return ids;
+  };
+
   const handleSaveDebt = (e) => {
     e.preventDefault();
     const numAmount = parseDots(amountStr);
@@ -279,26 +304,23 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     const cleanNote = note.trim();
 
     if (editingDebt) {
-      let linkedTxId = editingDebt.linkedTxId || null;
+      let linkedTxId = null;
 
       if (setTransactions) {
         const currentTxs = transactions || [];
-        const hasLinked = linkedTxId && currentTxs.some(t => t.id === linkedTxId);
+        const oldTxIds = findRelatedDebtTxIds(currentTxs, editingDebt);
+        // Xoá toàn bộ giao dịch gốc cũ (tránh tuyệt đối tình trạng trùng 2 lần)
+        const cleanedTxs = currentTxs.filter(t => !oldTxIds.has(t.id));
 
         if (fundSource === 'none') {
-          if (hasLinked) {
-            setTransactions(currentTxs.filter(t => t.id !== linkedTxId));
-          }
+          setTransactions(cleanedTxs);
           linkedTxId = null;
-        } else if (hasLinked) {
-          const updatedTx = buildDebtTx(linkedTxId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
-          setTransactions(currentTxs.map(t => t.id === linkedTxId ? updatedTx : t));
-        } else if (fundSource !== (editingDebt.fundSource || 'none')) {
-          const newTxId = `tx_debt_${Date.now()}`;
-          const newTx = buildDebtTx(newTxId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
-          if (newTx) {
-            setTransactions([newTx, ...currentTxs]);
-            linkedTxId = newTxId;
+        } else {
+          const targetId = editingDebt.linkedTxId || `tx_debt_${Date.now()}`;
+          const updatedTx = buildDebtTx(targetId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
+          if (updatedTx) {
+            setTransactions([updatedTx, ...cleanedTxs]);
+            linkedTxId = targetId;
           }
         }
       }
@@ -511,9 +533,17 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
 
   const handleDeleteDebt = (id) => {
     sound.playClick();
-    if (window.confirm('Xoá khoản ghi nợ này khỏi sổ?')) {
+    const target = debts.find(d => d.id === id);
+    if (window.confirm('Xoá khoản này khỏi sổ nợ (và hoàn lại giao dịch liên kết nếu có)?')) {
+      if (target && setTransactions) {
+        const currentTxs = transactions || [];
+        const oldTxIds = findRelatedDebtTxIds(currentTxs, target);
+        if (oldTxIds.size > 0) {
+          setTransactions(currentTxs.filter(t => !oldTxIds.has(t.id)));
+        }
+      }
       setDebts(debts.filter(d => d.id !== id));
-      showToastMsg('Đã xoá khỏi sổ nợ');
+      showToastMsg('Đã xoá khoản nợ');
     }
   };
 
