@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { sound } from '../utils/audio';
-import { ArrowRight, Plus, Clock } from 'lucide-react';
+import { ArrowRight, Plus, Clock, HandCoins, AlertTriangle } from 'lucide-react';
 import ExpenseDonutChart from './ExpenseDonutChart';
 
-export default function Dashboard({ transactions, tasks, streak, setActiveTab, onOpenQuickAdd }) {
+export default function Dashboard({ transactions, tasks, streak, debts = [], setActiveTab, onOpenQuickAdd }) {
   const today = new Date();
   const currentMonthNum = today.getMonth() + 1;
   const currentMonthPrefix = `${today.getFullYear()}-${String(currentMonthNum).padStart(2, '0')}`;
@@ -63,6 +63,30 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
     return transactions.filter(t => t.date && t.date.startsWith(currentMonthPrefix));
   }, [transactions, currentMonthPrefix]);
 
+  const debtSummary = useMemo(() => {
+    let lending = 0;
+    let borrowing = 0;
+    let lendingCount = 0;
+    let borrowingCount = 0;
+    let overdueCount = 0;
+    const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    debts.forEach(d => {
+      const rem = Math.max(0, (Number(d.amount) || 0) - (Number(d.paidAmount) || 0));
+      if (d.status === 'settled' || rem <= 0) return;
+      if (d.dueDate && d.dueDate < todayStr) overdueCount += 1;
+      if (d.type === 'lend') {
+        lending += rem;
+        lendingCount += 1;
+      } else {
+        borrowing += rem;
+        borrowingCount += 1;
+      }
+    });
+
+    return { lending, borrowing, lendingCount, borrowingCount, overdueCount, totalActive: lendingCount + borrowingCount };
+  }, [debts, today]);
+
   const formatVND = (num) => {
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(num);
   };
@@ -88,10 +112,14 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button onClick={onOpenQuickAdd} className="btn-solid">
             <Plus size={15} />
             <span>Thêm chi tiêu</span>
+          </button>
+          <button onClick={() => { sound.playClick(); setActiveTab('debts'); }} className="btn-ghost">
+            <HandCoins size={15} color="var(--accent-emerald)" />
+            <span>Sổ nợ{debtSummary.totalActive > 0 ? ` (${debtSummary.totalActive})` : ''}</span>
           </button>
           <button onClick={() => { sound.playClick(); setActiveTab('study'); }} className="btn-ghost">
             <Clock size={15} />
@@ -101,18 +129,18 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
       </div>
 
       {/* 4 Summary Blocks */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '32px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '24px' }}>
         
-        <div className="zen-card" style={{ padding: '20px' }}>
+        <div className="zen-card zen-card-emerald" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>SỐ DƯ KHẢ DỤNG (VÍ)</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>SỐ DƯ KHẢ DỤNG (VÍ)</div>
             {fin.allTimeSavings > 0 && (
               <span style={{ fontSize: '0.66rem', padding: '1px 5px', borderRadius: '4px', background: 'rgba(167, 139, 250, 0.15)', color: '#A78BFA' }}>
                 Tiền mặt
               </span>
             )}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '600', color: fin.allTimeSpendable >= 0 ? '#FFFFFF' : 'var(--accent-rose)', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: fin.allTimeSpendable >= 0 ? '#FFFFFF' : 'var(--accent-rose)', marginTop: '8px' }}>
             {formatVND(fin.allTimeSpendable)}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -124,14 +152,14 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
           </div>
         </div>
 
-        <div className="zen-card" style={{ padding: '20px' }}>
+        <div className="zen-card zen-card-rose" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>TỔNG ĐÃ CHI THÁNG {currentMonthNum}</div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>TỔNG ĐÃ CHI THÁNG {currentMonthNum}</div>
             <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(244, 63, 94, 0.12)', color: 'var(--accent-rose)' }}>
               Tháng này
             </span>
           </div>
-          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '600', color: 'var(--accent-rose)', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--accent-rose)', marginTop: '8px' }}>
             {formatVND(fin.thisMonthExpense)}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -148,9 +176,9 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
           </div>
         </div>
 
-        <div className="zen-card" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>THỜI GIAN HỌC HÔM NAY</div>
-          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '600', color: '#FFFFFF', marginTop: '8px' }}>
+        <div className="zen-card zen-card-blue" style={{ padding: '20px' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>THỜI GIAN HỌC HÔM NAY</div>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: '#FFFFFF', marginTop: '8px' }}>
             {streak?.studyMinutesToday ?? 0}m
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -158,9 +186,9 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
           </div>
         </div>
 
-        <div className="zen-card" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>MỤC TIÊU HOÀN THÀNH</div>
-          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '600', color: 'var(--accent-emerald)', marginTop: '8px' }}>
+        <div className="zen-card zen-card-violet" style={{ padding: '20px' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>MỤC TIÊU HOÀN THÀNH</div>
+          <div className="font-mono" style={{ fontSize: '1.5rem', fontWeight: '700', color: 'var(--accent-emerald)', marginTop: '8px' }}>
             {completedCount}/{tasks.length}
           </div>
           <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -168,6 +196,60 @@ export default function Dashboard({ transactions, tasks, streak, setActiveTab, o
           </div>
         </div>
 
+      </div>
+
+      {/* Debt & Loan Quick Reminder Banner */}
+      <div
+        onClick={() => { sound.playClick(); setActiveTab('debts'); }}
+        className={`zen-card ${debtSummary.overdueCount > 0 ? 'zen-card-amber' : ''}`}
+        style={{
+          padding: '16px 20px',
+          marginBottom: '28px',
+          cursor: 'pointer',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '14px'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '12px',
+            background: debtSummary.overdueCount > 0 ? 'rgba(245, 158, 11, 0.16)' : 'rgba(16, 185, 129, 0.14)',
+            border: debtSummary.overdueCount > 0 ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(16, 185, 129, 0.25)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0
+          }}>
+            {debtSummary.overdueCount > 0 ? <AlertTriangle size={18} color="#F59E0B" /> : <HandCoins size={18} color="var(--accent-emerald)" />}
+          </div>
+          <div>
+            <div style={{ fontSize: '0.9rem', fontWeight: '600', color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span>Sổ nợ & Cho mượn</span>
+              {debtSummary.overdueCount > 0 && (
+                <span className="badge-pulse-danger">{debtSummary.overdueCount} khoản quá hạn</span>
+              )}
+            </div>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '3px', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+              <span>
+                Đang cho mượn: <strong className="font-mono" style={{ color: 'var(--accent-emerald)' }}>{formatVND(debtSummary.lending)}</strong> ({debtSummary.lendingCount})
+              </span>
+              <span>•</span>
+              <span>
+                Đang đi mượn: <strong className="font-mono" style={{ color: '#FDA4AF' }}>{formatVND(debtSummary.borrowing)}</strong> ({debtSummary.borrowingCount})
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', fontWeight: '500', color: 'var(--accent-emerald)' }}>
+          <span>Mở sổ nợ</span>
+          <ArrowRight size={15} />
+        </div>
       </div>
 
       {/* Spending Breakdown & Donut Chart (Current Month Priority) */}

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Radio, Smartphone, Flame, Check } from 'lucide-react';
 import { sound } from '../utils/audio';
 
-export default function Header({ onOpenSync, onOpenStreak, streak, activeTab, setActiveTab }) {
+export default function Header({ onOpenSync, onOpenStreak, streak, activeTab, setActiveTab, activeDebtsCount = 0 }) {
   const [activeTrack, setActiveTrack] = useState(null);
   const [showSoundMenu, setShowSoundMenu] = useState(false);
 
@@ -26,27 +26,30 @@ export default function Header({ onOpenSync, onOpenStreak, streak, activeTab, se
   };
 
   return (
-    <header style={{ borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-app)', position: 'sticky', top: 0, zIndex: 100 }}>
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '14px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+    <header className="zen-header">
+      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
         
         {/* Brand */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ width: '28px', height: '28px', borderRadius: 'var(--radius-xs)', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#000000', fontWeight: '700', fontSize: '0.85rem' }}>
+        <div
+          onClick={() => { sound.playClick(); setActiveTab('dashboard'); }}
+          style={{ display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer' }}
+        >
+          <div className="brand-mark">
             Z
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '0.95rem', fontWeight: '600', letterSpacing: '0.02em', color: '#FFFFFF' }}>
+              <span style={{ fontSize: '0.96rem', fontWeight: '700', letterSpacing: '0.04em', color: '#FFFFFF' }}>
                 ZENITH
               </span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>/</span>
-              <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Finance & Focus</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-faint)' }}>/</span>
+              <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>Finance & Focus</span>
             </div>
           </div>
         </div>
 
         {/* Center Tabs */}
-        <nav className="desktop-only" style={{ display: 'flex', background: 'var(--bg-surface)', padding: '3px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
+        <nav className="desktop-only" style={{ display: 'flex', background: 'rgba(255,255,255,0.03)', padding: '3px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)', gap: '2px' }}>
           <button
             onClick={() => { sound.playClick(); setActiveTab('dashboard'); }}
             className={`tab-pill ${activeTab === 'dashboard' ? 'active' : ''}`}
@@ -60,10 +63,29 @@ export default function Header({ onOpenSync, onOpenStreak, streak, activeTab, se
             Tài chính 50/30/20
           </button>
           <button
+            onClick={() => { sound.playClick(); setActiveTab('debts'); }}
+            className={`tab-pill ${activeTab === 'debts' ? 'active' : ''}`}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <span>Sổ nợ</span>
+            {activeDebtsCount > 0 && (
+              <span style={{
+                fontSize: '0.68rem',
+                fontWeight: '700',
+                padding: '1px 6px',
+                borderRadius: '999px',
+                background: activeTab === 'debts' ? 'rgba(16, 185, 129, 0.25)' : 'rgba(16, 185, 129, 0.16)',
+                color: '#6EE7B7'
+              }}>
+                {activeDebtsCount}
+              </span>
+            )}
+          </button>
+          <button
             onClick={() => { sound.playClick(); setActiveTab('study'); }}
             className={`tab-pill ${activeTab === 'study' ? 'active' : ''}`}
           >
-            Học ngoại ngữ & Thời gian
+            Học ngoại ngữ
           </button>
         </nav>
 

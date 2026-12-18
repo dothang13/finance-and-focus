@@ -4,12 +4,15 @@ const STORAGE_KEY_STREAK = 'zenith_streak';
 const STORAGE_KEY_STUDY_LOG = 'zenith_study_log';
 const STORAGE_KEY_VOCAB_LIST = 'zenith_vocab_list';
 const STORAGE_KEY_BUDGET_PLAN = 'zenith_saved_budget_plan';
+const STORAGE_KEY_DEBTS = 'zenith_debts';
 const STORAGE_KEY_DATA_VERSION = 'zenith_data_version';
 const CURRENT_DATA_VERSION = 'v3_super_app';
 
 export const INITIAL_TRANSACTIONS = [];
 
 export const INITIAL_TASKS = [];
+
+export const INITIAL_DEBTS = [];
 
 export const INITIAL_STREAK = {
   currentStreak: 0,
@@ -146,6 +149,23 @@ export const deleteSavedBudgetPlan = () => {
   } catch {}
 };
 
+export const loadDebts = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DEBTS);
+    return raw ? JSON.parse(raw) : INITIAL_DEBTS;
+  } catch {
+    return INITIAL_DEBTS;
+  }
+};
+
+export const saveDebts = (data) => {
+  try {
+    localStorage.setItem(STORAGE_KEY_DEBTS, JSON.stringify(data));
+  } catch (err) {
+    console.error('Failed to save debts:', err);
+  }
+};
+
 export const exportAllData = () => {
   const data = {
     appName: 'Zenith',
@@ -155,7 +175,8 @@ export const exportAllData = () => {
     streak: loadStreak(),
     studyLog: loadStudyLog(),
     vocabList: loadVocabList(),
-    savedBudgetPlan: loadSavedBudgetPlan()
+    savedBudgetPlan: loadSavedBudgetPlan(),
+    debts: loadDebts()
   };
   return JSON.stringify(data, null, 2);
 };
@@ -169,6 +190,7 @@ export const importAllData = (jsonString) => {
     if (parsed.studyLog) saveStudyLog(parsed.studyLog);
     if (parsed.vocabList) saveVocabList(parsed.vocabList);
     if (parsed.savedBudgetPlan) saveSavedBudgetPlan(parsed.savedBudgetPlan);
+    if (parsed.debts) saveDebts(parsed.debts);
     return true;
   } catch {
     return false;

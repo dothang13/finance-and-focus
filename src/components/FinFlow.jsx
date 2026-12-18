@@ -619,11 +619,11 @@ export default function FinFlow({ transactions, setTransactions }) {
       {/* Metrics Row - Scoped specifically to chosen month */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px', marginBottom: '28px' }}>
         
-        <div className="zen-card" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '500' }}>
+        <div className="zen-card zen-card-blue" style={{ padding: '20px' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
             {scope === 'month' ? `THU NHẬP THÁNG ${calMonth.month + 1}` : 'TỔNG THU NHẬP'}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.4rem', fontWeight: '600', color: '#3B82F6', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: '#60A5FA', marginTop: '8px' }}>
             {formatVND(stats.income)}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -631,11 +631,11 @@ export default function FinFlow({ transactions, setTransactions }) {
           </div>
         </div>
 
-        <div className="zen-card" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '500' }}>
+        <div className="zen-card zen-card-rose" style={{ padding: '20px' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
             {scope === 'month' ? `CHI TIÊU THÁNG ${calMonth.month + 1}` : 'TỔNG CHI TIÊU'}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.4rem', fontWeight: '600', color: '#EF4444', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: '#FB7185', marginTop: '8px' }}>
             {formatVND(stats.expense)}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>
@@ -643,9 +643,9 @@ export default function FinFlow({ transactions, setTransactions }) {
           </div>
         </div>
 
-        <div className="zen-card" style={{ padding: '20px' }}>
+        <div className="zen-card zen-card-emerald" style={{ padding: '20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '500' }}>
+            <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
               {scope === 'month' ? `DƯ KHẢ DỤNG THÁNG ${calMonth.month + 1}` : 'DƯ KHẢ DỤNG CHI TIÊU'}
             </div>
             {stats.savings > 0 && (
@@ -654,7 +654,7 @@ export default function FinFlow({ transactions, setTransactions }) {
               </span>
             )}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.4rem', fontWeight: '600', color: stats.net >= 0 ? 'var(--accent-emerald)' : '#EF4444', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: stats.net >= 0 ? 'var(--accent-emerald)' : '#FB7185', marginTop: '8px' }}>
             {stats.net >= 0 ? '+' : ''}{formatVND(stats.net)}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '4px' }}>
@@ -669,11 +669,11 @@ export default function FinFlow({ transactions, setTransactions }) {
           </div>
         </div>
 
-        <div className="zen-card" style={{ padding: '20px' }}>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '500' }}>
+        <div className="zen-card zen-card-violet" style={{ padding: '20px' }}>
+          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: '600' }}>
             {scope === 'month' ? `TIẾT KIỆM THÁNG ${calMonth.month + 1}` : 'ĐÃ TIẾT KIỆM'}
           </div>
-          <div className="font-mono" style={{ fontSize: '1.4rem', fontWeight: '600', color: '#A78BFA', marginTop: '8px' }}>
+          <div className="font-mono" style={{ fontSize: '1.45rem', fontWeight: '700', color: '#C4B5FD', marginTop: '8px' }}>
             {formatVND(stats.savings)}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px' }}>

@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Download, Upload, X } from 'lucide-react';
 import { sound } from '../utils/audio';
-import { exportAllData, importAllData, INITIAL_TRANSACTIONS, INITIAL_TASKS, INITIAL_STREAK, saveTransactions, saveTasks, saveStreak } from '../utils/storage';
+import { exportAllData, importAllData, INITIAL_TRANSACTIONS, INITIAL_TASKS, INITIAL_STREAK, INITIAL_DEBTS, saveTransactions, saveTasks, saveStreak, saveDebts } from '../utils/storage';
 import QRCode from 'qrcode';
 
-export default function SyncModal({ onClose, setTransactions, setTasks, setStreak }) {
+export default function SyncModal({ onClose, setTransactions, setTasks, setStreak, setDebts }) {
   const [qrUrl, setQrUrl] = useState('');
   const [status, setStatus] = useState('');
 
@@ -66,9 +66,11 @@ export default function SyncModal({ onClose, setTransactions, setTasks, setStrea
       saveTransactions(INITIAL_TRANSACTIONS);
       saveTasks(INITIAL_TASKS);
       saveStreak(INITIAL_STREAK);
+      saveDebts(INITIAL_DEBTS);
       setTransactions(INITIAL_TRANSACTIONS);
       setTasks(INITIAL_TASKS);
       setStreak(INITIAL_STREAK);
+      if (setDebts) setDebts(INITIAL_DEBTS);
       onClose();
     }
   };
