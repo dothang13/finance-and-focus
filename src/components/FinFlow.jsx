@@ -92,18 +92,33 @@ export default function FinFlow({ transactions, setTransactions }) {
     let allTimeIncome = 0;
     let allTimeExpense = 0;
     let allTimeSavings = 0;
+    let allTimeSpendable = 0;
 
     transactions.forEach(t => {
       const a = Number(t.amount) || 0;
-      if (t.type === 'Thu') allTimeIncome += a;
-      else if (t.type === 'Chi') allTimeExpense += a;
-      else if (t.type === 'Tiết kiệm') allTimeSavings += a;
+      if (t.type === 'Thu') {
+        allTimeIncome += a;
+        allTimeSpendable += a;
+      } else if (t.type === 'Chi') {
+        allTimeExpense += a;
+        allTimeSpendable -= a;
+      } else if (t.type === 'Tiết kiệm') {
+        if (t.fundAction === 'withdraw') {
+          // Rút trực tiếp từ quỹ tiết kiệm (VD: cho mượn/trả nợ) -> chỉ trừ quỹ tiết kiệm, không ảnh hưởng ví chi tiêu
+          allTimeSavings -= a;
+        } else if (t.fundAction === 'return') {
+          // Hoàn tiền trực tiếp về quỹ tiết kiệm (VD: thu hồi nợ cất thẳng vào tiết kiệm) -> chỉ cộng quỹ tiết kiệm
+          allTimeSavings += a;
+        } else {
+          // Trích tiết kiệm thông thường từ ví chi tiêu
+          allTimeSavings += a;
+          allTimeSpendable -= a;
+        }
+      }
     });
 
-    // Số dư tiền mặt ví chi tiêu = Tổng Thu - Chi - Tiết kiệm đã cất
-    const allTimeSpendable = allTimeIncome - allTimeExpense - allTimeSavings;
-    // Tổng tài sản tích lũy (bao gồm cả các quỹ tiết kiệm) = Thu - Chi
-    const allTimeNet = allTimeIncome - allTimeExpense;
+    // Tổng tài sản tích lũy (tiền mặt khả dụng + quỹ tiết kiệm)
+    const allTimeNet = allTimeSpendable + allTimeSavings;
 
     // 2. Statistics scoped to the chosen view (month vs all)
     const activeTxs = scope === 'month' ? selectedMonthTransactions : transactions;
@@ -111,22 +126,32 @@ export default function FinFlow({ transactions, setTransactions }) {
     let income = 0;
     let expense = 0;
     let savings = 0;
+    let net = 0;
     let needsSpent = 0;
     let wantsSpent = 0;
 
     activeTxs.forEach(t => {
       const a = Number(t.amount) || 0;
-      if (t.type === 'Thu') income += a;
-      else if (t.type === 'Tiết kiệm') savings += a;
-      else if (t.type === 'Chi') {
+      if (t.type === 'Thu') {
+        income += a;
+        net += a;
+      } else if (t.type === 'Tiết kiệm') {
+        if (t.fundAction === 'withdraw') {
+          savings -= a;
+        } else if (t.fundAction === 'return') {
+          savings += a;
+        } else {
+          savings += a;
+          net -= a;
+        }
+      } else if (t.type === 'Chi') {
         expense += a;
+        net -= a;
         if (t.group === 'Thiết yếu') needsSpent += a;
         if (t.group === 'Mong muốn') wantsSpent += a;
       }
     });
 
-    // Dư khả dụng thực tế còn lại cho chi tiêu = Thu - Chi - Tiết kiệm
-    const net = income - expense - savings;
     const rawNet = income - expense;
     const rate = income > 0 ? Math.round((savings / income) * 100) : 0;
     const base = income > 0 ? income : 30000000;
@@ -204,7 +229,9 @@ export default function FinFlow({ transactions, setTransactions }) {
         const a = Number(it.amount) || 0;
         if (it.type === 'Thu') dayInc += a;
         else if (it.type === 'Chi') dayExp += a;
-        else if (it.type === 'Tiết kiệm') daySav += a;
+        else if (it.type === 'Tiết kiệm') {
+          daySav += it.fundAction === 'withdraw' ? -a : a;
+        }
       });
       return { dateStr, items, dayInc, dayExp, daySav };
     });
@@ -1069,7 +1096,19 @@ export default function FinFlow({ transactions, setTransactions }) {
                                         : '1px solid rgba(59, 130, 246, 0.25)'
                                     }}
                                   >
-                                    {t.group === 'Thiết yếu' ? '50% Thiết yếu' : t.group === 'Mong muốn' ? '30% Mong muốn' : t.group === 'Tiết kiệm' ? '20% Tiết kiệm' : 'Thu nhập'}
+                                    {t.fundAction === 'withdraw'
+                                      ? 'Rút tiết kiệm'
+                                      : t.fundAction === 'return'
+                                      ? 'Hoàn tiết kiệm'
+                                      : t.group === 'Thiết yếu'
+                                      ? '50% Thiết yếu'
+                                      : t.group === 'Mong muốn'
+                                      ? '30% Mong muốn'
+                                      : t.group === 'Tiết kiệm'
+                                      ? '20% Tiết kiệm'
+                                      : t.group === 'Cho mượn'
+                                      ? 'Cho mượn'
+                                      : 'Thu nhập'}
                                   </span>
                                 )}
                               </div>
@@ -1082,9 +1121,9 @@ export default function FinFlow({ transactions, setTransactions }) {
                           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                             <span className="font-mono" style={{
                               fontWeight: '600',
-                              color: isInc ? '#3B82F6' : isSav ? '#A78BFA' : '#EF4444'
+                              color: isInc ? '#3B82F6' : isSav ? (t.fundAction === 'withdraw' ? '#F59E0B' : t.fundAction === 'return' ? '#10B981' : '#A78BFA') : '#EF4444'
                             }}>
-                              {isInc ? '+' : '-'}{formatVND(t.amount)}
+                              {isInc || t.fundAction === 'return' ? '+' : '-'}{formatVND(t.amount)}
                             </span>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '2px' }}>
                               <button

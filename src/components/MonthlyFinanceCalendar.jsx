@@ -46,7 +46,9 @@ export default function MonthlyFinanceCalendar({
       const amt = Number(t.amount) || 0;
       if (t.type === 'Thu') map[t.date].income += amt;
       else if (t.type === 'Chi') map[t.date].expense += amt;
-      else if (t.type === 'Tiết kiệm') map[t.date].savings += amt;
+      else if (t.type === 'Tiết kiệm') {
+        map[t.date].savings += t.fundAction === 'withdraw' ? -amt : amt;
+      }
       map[t.date].count += 1;
     });
     return map;
@@ -57,14 +59,28 @@ export default function MonthlyFinanceCalendar({
     let income = 0;
     let expense = 0;
     let savings = 0;
+    let net = 0;
     const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
 
     transactions.forEach(t => {
       if (t.date && t.date.startsWith(monthPrefix)) {
         const a = Number(t.amount) || 0;
-        if (t.type === 'Thu') income += a;
-        else if (t.type === 'Chi') expense += a;
-        else if (t.type === 'Tiết kiệm') savings += a;
+        if (t.type === 'Thu') {
+          income += a;
+          net += a;
+        } else if (t.type === 'Chi') {
+          expense += a;
+          net -= a;
+        } else if (t.type === 'Tiết kiệm') {
+          if (t.fundAction === 'withdraw') {
+            savings -= a;
+          } else if (t.fundAction === 'return') {
+            savings += a;
+          } else {
+            savings += a;
+            net -= a;
+          }
+        }
       }
     });
 
@@ -73,7 +89,7 @@ export default function MonthlyFinanceCalendar({
       expense,
       savings,
       // Dư khả dụng thực tế sau khi trừ cả chi tiêu và tiền cất tiết kiệm
-      net: income - expense - savings,
+      net,
       rawNet: income - expense
     };
   }, [transactions, year, month]);

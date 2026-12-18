@@ -12,10 +12,12 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
     let allTimeIncome = 0;
     let allTimeExpense = 0;
     let allTimeSavings = 0;
+    let allTimeSpendable = 0;
 
     let thisMonthIncome = 0;
     let thisMonthExpense = 0;
     let thisMonthSavings = 0;
+    let thisMonthSpendable = 0;
 
     transactions.forEach(t => {
       const a = Number(t.amount) || 0;
@@ -23,19 +25,37 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
 
       if (t.type === 'Thu') {
         allTimeIncome += a;
-        if (isThisMonth) thisMonthIncome += a;
+        allTimeSpendable += a;
+        if (isThisMonth) {
+          thisMonthIncome += a;
+          thisMonthSpendable += a;
+        }
       } else if (t.type === 'Chi') {
         allTimeExpense += a;
-        if (isThisMonth) thisMonthExpense += a;
+        allTimeSpendable -= a;
+        if (isThisMonth) {
+          thisMonthExpense += a;
+          thisMonthSpendable -= a;
+        }
       } else if (t.type === 'Tiết kiệm') {
-        allTimeSavings += a;
-        if (isThisMonth) thisMonthSavings += a;
+        if (t.fundAction === 'withdraw') {
+          allTimeSavings -= a;
+          if (isThisMonth) thisMonthSavings -= a;
+        } else if (t.fundAction === 'return') {
+          allTimeSavings += a;
+          if (isThisMonth) thisMonthSavings += a;
+        } else {
+          allTimeSavings += a;
+          allTimeSpendable -= a;
+          if (isThisMonth) {
+            thisMonthSavings += a;
+            thisMonthSpendable -= a;
+          }
+        }
       }
     });
 
     const monthRate = thisMonthIncome > 0 ? Math.round((thisMonthSavings / thisMonthIncome) * 100) : 0;
-    const allTimeSpendable = allTimeIncome - allTimeExpense - allTimeSavings;
-    const thisMonthSpendable = thisMonthIncome - thisMonthExpense - thisMonthSavings;
 
     // Tính hạn mức chi tiêu an toàn mỗi ngày cho các ngày còn lại trong tháng
     const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
@@ -47,7 +67,7 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
       allTimeExpense,
       allTimeSavings,
       allTimeSpendable,
-      allTimeNet: allTimeIncome - allTimeExpense,
+      allTimeNet: allTimeSpendable + allTimeSavings,
       thisMonthIncome,
       thisMonthExpense,
       thisMonthSavings,
