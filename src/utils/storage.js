@@ -44,10 +44,65 @@ try {
 export const loadTransactions = () => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_TRANSACTIONS);
-    return raw ? JSON.parse(raw) : INITIAL_TRANSACTIONS;
+    const list = raw ? JSON.parse(raw) : INITIAL_TRANSACTIONS;
+    // Tự động dọn các giao dịch nợ tự sinh từ phiên bản cũ để không làm lệch sổ tháng
+    return Array.isArray(list)
+      ? list.filter(t => !t?.id || (!String(t.id).startsWith('tx_debt_') && !String(t.id).startsWith('tx_pay_')))
+      : INITIAL_TRANSACTIONS;
   } catch (e) {
     return INITIAL_TRANSACTIONS;
   }
+};
+
+export const computeDebtAdjustments = (debts = []) => {
+  let walletDelta = 0;
+  let savingsDelta = 0;
+  let lendingFromSavings = 0;
+  let lendingFromWallet = 0;
+
+  (debts || []).forEach(d => {
+    const total = Number(d.amount) || 0;
+    const paid = Number(d.paidAmount) || 0;
+    const remaining = d.status === 'settled' ? 0 : Math.max(0, total - paid);
+    const src = d.fundSource || 'none';
+
+    if (remaining > 0) {
+      if (d.type === 'lend') {
+        if (src === 'savings') {
+          savingsDelta -= remaining;
+          lendingFromSavings += remaining;
+        } else if (src === 'wallet') {
+          walletDelta -= remaining;
+          lendingFromWallet += remaining;
+        }
+      } else if (d.type === 'borrow') {
+        if (src === 'savings') savingsDelta += remaining;
+        else if (src === 'wallet') walletDelta += remaining;
+      }
+    }
+
+    (d.payments || []).forEach(p => {
+      const pAmt = Number(p.amount) || 0;
+      const target = p.targetFund || src;
+      if (pAmt <= 0 || target === src) return;
+
+      if (d.type === 'lend') {
+        if (src === 'savings') savingsDelta -= pAmt;
+        else if (src === 'wallet') walletDelta -= pAmt;
+
+        if (target === 'savings') savingsDelta += pAmt;
+        else if (target === 'wallet') walletDelta += pAmt;
+      } else if (d.type === 'borrow') {
+        if (src === 'savings') savingsDelta += pAmt;
+        else if (src === 'wallet') walletDelta += pAmt;
+
+        if (target === 'savings') savingsDelta -= pAmt;
+        else if (target === 'wallet') walletDelta -= pAmt;
+      }
+    });
+  });
+
+  return { walletDelta, savingsDelta, lendingFromSavings, lendingFromWallet };
 };
 
 export const saveTransactions = (data) => {

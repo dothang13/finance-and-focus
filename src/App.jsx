@@ -77,6 +77,7 @@ export default function App() {
           <FinFlow
             transactions={transactions}
             setTransactions={setTransactions}
+            debts={debts}
           />
         )}
 

@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { Plus, Trash2, Search, X, Calculator, Calendar as CalendarIcon, Edit2, Zap, ChevronLeft, ChevronRight, PieChart, Sparkles } from 'lucide-react';
 import { sound } from '../utils/audio';
 import { detectCategoryFromNote } from '../utils/categorizer';
+import { computeDebtAdjustments } from '../utils/storage';
 import BudgetAdvisorModal from './BudgetAdvisorModal';
 import MonthlyFinanceCalendar from './MonthlyFinanceCalendar';
 import ExpenseDonutChart from './ExpenseDonutChart';
@@ -23,7 +24,7 @@ const CATEGORIES = [
   { name: 'Thưởng', group: 'Thu nhập', type: 'Thu' }
 ];
 
-export default function FinFlow({ transactions, setTransactions }) {
+export default function FinFlow({ transactions, setTransactions, debts = [] }) {
   const [showModal, setShowModal] = useState(false);
   const [editingTx, setEditingTx] = useState(null);
   const [showAdvisor, setShowAdvisor] = useState(false);
@@ -117,8 +118,11 @@ export default function FinFlow({ transactions, setTransactions }) {
       }
     });
 
+    const { walletDelta, savingsDelta } = computeDebtAdjustments(debts);
+    const adjustedAllTimeSpendable = allTimeSpendable + walletDelta;
+    const adjustedAllTimeSavings = allTimeSavings + savingsDelta;
     // Tổng tài sản tích lũy (tiền mặt khả dụng + quỹ tiết kiệm)
-    const allTimeNet = allTimeSpendable + allTimeSavings;
+    const allTimeNet = adjustedAllTimeSpendable + adjustedAllTimeSavings;
 
     // 2. Statistics scoped to the chosen view (month vs all)
     const activeTxs = scope === 'month' ? selectedMonthTransactions : transactions;
@@ -173,8 +177,8 @@ export default function FinFlow({ transactions, setTransactions }) {
       net,
       rawNet,
       allTimeNet,
-      allTimeSpendable,
-      allTimeSavings,
+      allTimeSpendable: adjustedAllTimeSpendable,
+      allTimeSavings: adjustedAllTimeSavings,
       rate,
       needsSpent,
       needsBudget: Math.round(base * 0.50),
@@ -185,7 +189,7 @@ export default function FinFlow({ transactions, setTransactions }) {
       dailyBudgetRemaining,
       count: activeTxs.length
     };
-  }, [transactions, selectedMonthTransactions, scope, isCurrentMonth, calMonth, today]);
+  }, [transactions, debts, selectedMonthTransactions, scope, isCurrentMonth, calMonth, today]);
 
   // Chronologically Sorted Transactions (Newest Date First)
   const filteredAndSorted = useMemo(() => {

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { sound } from '../utils/audio';
 import { ArrowRight, Plus, Clock, HandCoins, AlertTriangle } from 'lucide-react';
+import { computeDebtAdjustments } from '../utils/storage';
 import ExpenseDonutChart from './ExpenseDonutChart';
 
 export default function Dashboard({ transactions, tasks, streak, debts = [], setActiveTab, onOpenQuickAdd }) {
@@ -55,6 +56,9 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
       }
     });
 
+    const { walletDelta, savingsDelta, lendingFromSavings, lendingFromWallet } = computeDebtAdjustments(debts);
+    const adjustedAllTimeSpendable = allTimeSpendable + walletDelta;
+    const adjustedAllTimeSavings = allTimeSavings + savingsDelta;
     const monthRate = thisMonthIncome > 0 ? Math.round((thisMonthSavings / thisMonthIncome) * 100) : 0;
 
     // Tính hạn mức chi tiêu an toàn mỗi ngày cho các ngày còn lại trong tháng
@@ -65,9 +69,11 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
     return {
       allTimeIncome,
       allTimeExpense,
-      allTimeSavings,
-      allTimeSpendable,
-      allTimeNet: allTimeSpendable + allTimeSavings,
+      allTimeSavings: adjustedAllTimeSavings,
+      allTimeSpendable: adjustedAllTimeSpendable,
+      allTimeNet: adjustedAllTimeSpendable + adjustedAllTimeSavings,
+      lendingFromSavings,
+      lendingFromWallet,
       thisMonthIncome,
       thisMonthExpense,
       thisMonthSavings,
@@ -77,7 +83,7 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
       dailyBudgetRemaining,
       rate: monthRate
     };
-  }, [transactions, currentMonthPrefix, today]);
+  }, [transactions, debts, currentMonthPrefix, today]);
 
   const thisMonthTransactions = useMemo(() => {
     return transactions.filter(t => t.date && t.date.startsWith(currentMonthPrefix));
@@ -178,9 +184,11 @@ export default function Dashboard({ transactions, tasks, streak, debts = [], set
             {formatVND(fin.allTimeSavings)}
           </div>
           <div style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
-            Tháng {currentMonthNum}: <strong className="font-mono" style={{ color: fin.thisMonthSavings >= 0 ? '#FFFFFF' : '#F59E0B' }}>
-              {fin.thisMonthSavings >= 0 ? '+' : ''}{formatVND(fin.thisMonthSavings)}
-            </strong>
+            {fin.lendingFromSavings > 0 ? (
+              <span>Cho mượn: <strong className="font-mono" style={{ color: '#F59E0B' }}>-{formatVND(fin.lendingFromSavings)}</strong></span>
+            ) : (
+              <span>Tháng {currentMonthNum}: <strong className="font-mono" style={{ color: '#FFFFFF' }}>+{formatVND(fin.thisMonthSavings)}</strong></span>
+            )}
           </div>
         </div>
 

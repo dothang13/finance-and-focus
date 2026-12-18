@@ -217,83 +217,6 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     setShowModal(true);
   };
 
-  const buildDebtTx = (txId, debtType, source, personName, amt, txDate, txNote) => {
-    if (source === 'none') return null;
-    if (debtType === 'lend') {
-      if (source === 'savings') {
-        return {
-          id: txId,
-          date: txDate,
-          type: 'Tiết kiệm',
-          fundAction: 'withdraw',
-          category: 'Rút tiết kiệm cho mượn',
-          group: 'Tiết kiệm',
-          amount: amt,
-          method: 'Quỹ tiết kiệm',
-          note: `Cho ${personName} mượn${txNote ? `: ${txNote}` : ''}`
-        };
-      }
-      return {
-        id: txId,
-        date: txDate,
-        type: 'Chi',
-        category: 'Cho mượn / Ứng tiền',
-        group: 'Cho mượn',
-        amount: amt,
-        method: 'Chuyển khoản',
-        note: `Cho ${personName} mượn${txNote ? `: ${txNote}` : ''}`
-      };
-    }
-    if (source === 'savings') {
-      return {
-        id: txId,
-        date: txDate,
-        type: 'Tiết kiệm',
-        fundAction: 'return',
-        category: 'Đi mượn (Vào tiết kiệm)',
-        group: 'Tiết kiệm',
-        amount: amt,
-        method: 'Quỹ tiết kiệm',
-        note: `Mượn ${personName}${txNote ? `: ${txNote}` : ''}`
-      };
-    }
-    return {
-      id: txId,
-      date: txDate,
-      type: 'Thu',
-      category: 'Đi mượn / Vay tạm',
-      group: 'Thu nhập',
-      amount: amt,
-      method: 'Chuyển khoản',
-      note: `Mượn ${personName}${txNote ? `: ${txNote}` : ''}`
-    };
-  };
-
-  // Tìm tất cả giao dịch liên kết với khoản nợ (bao gồm cả các khoản cũ chưa lưu linkedTxId)
-  const findRelatedDebtTxIds = (txs, debtObj) => {
-    const ids = new Set();
-    if (!debtObj || !Array.isArray(txs)) return ids;
-    if (debtObj.linkedTxId) ids.add(debtObj.linkedTxId);
-    const pName = (debtObj.person || '').trim().toLowerCase();
-    txs.forEach(t => {
-      if (!t || !t.id) return;
-      if (t.id === debtObj.linkedTxId) {
-        ids.add(t.id);
-        return;
-      }
-      if (
-        String(t.id).startsWith('tx_debt_') &&
-        t.date === debtObj.date &&
-        Number(t.amount) === Number(debtObj.amount) &&
-        pName &&
-        (t.note || '').toLowerCase().includes(pName)
-      ) {
-        ids.add(t.id);
-      }
-    });
-    return ids;
-  };
-
   const handleSaveDebt = (e) => {
     e.preventDefault();
     const numAmount = parseDots(amountStr);
@@ -304,27 +227,6 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     const cleanNote = note.trim();
 
     if (editingDebt) {
-      let linkedTxId = null;
-
-      if (setTransactions) {
-        const currentTxs = transactions || [];
-        const oldTxIds = findRelatedDebtTxIds(currentTxs, editingDebt);
-        // Xoá toàn bộ giao dịch gốc cũ (tránh tuyệt đối tình trạng trùng 2 lần)
-        const cleanedTxs = currentTxs.filter(t => !oldTxIds.has(t.id));
-
-        if (fundSource === 'none') {
-          setTransactions(cleanedTxs);
-          linkedTxId = null;
-        } else {
-          const targetId = editingDebt.linkedTxId || `tx_debt_${Date.now()}`;
-          const updatedTx = buildDebtTx(targetId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
-          if (updatedTx) {
-            setTransactions([updatedTx, ...cleanedTxs]);
-            linkedTxId = targetId;
-          }
-        }
-      }
-
       setDebts(debts.map(d => {
         if (d.id !== editingDebt.id) return d;
         const paid = Number(d.paidAmount) || 0;
@@ -338,14 +240,12 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
           dueDate,
           note: cleanNote,
           fundSource,
-          linkedTxId,
           status: isSettled ? 'settled' : 'active',
           settledAt: isSettled ? (d.settledAt || getTodayStr()) : null
         };
       }));
       showToastMsg(`Đã cập nhật: ${cleanPerson}`);
     } else {
-      const txId = fundSource !== 'none' ? `tx_debt_${Date.now()}` : null;
       const newDebt = {
         id: `debt_${Date.now()}`,
         type,
@@ -356,18 +256,11 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
         dueDate,
         note: cleanNote,
         fundSource,
-        linkedTxId: txId,
         status: 'active',
         settledAt: null,
         payments: []
       };
       setDebts([newDebt, ...debts]);
-
-      if (txId && setTransactions) {
-        const tx = buildDebtTx(txId, type, fundSource, cleanPerson, numAmount, date, cleanNote);
-        if (tx) setTransactions([tx, ...(transactions || [])]);
-      }
-
       showToastMsg(`Đã lưu: ${cleanPerson} • ${formatVND(numAmount)}`);
     }
 
@@ -382,8 +275,7 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     setPayAmountStr(formatDots(remaining));
     setPayDate(getTodayStr());
     setPayNote('');
-    // Mặc định hoàn về đúng nguồn lúc trước đã trích (tiết kiệm -> tiết kiệm, ví -> ví)
-    setPayTarget(d.fundSource === 'savings' ? 'savings' : d.fundSource === 'none' ? 'wallet' : 'wallet');
+    setPayTarget(d.fundSource || 'wallet');
   };
 
   const applyPayment = (debtObj, payNum, pDate, pNote, targetFund) => {
@@ -396,7 +288,7 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
     const newPaid = currentPaid + actualPay;
     const isNowSettled = newPaid >= total;
 
-    const fundLabel = targetFund === 'savings' ? 'Quỹ tiết kiệm' : targetFund === 'wallet' ? 'Số dư khả dụng' : 'Chỉ ghi sổ';
+    const fundLabel = targetFund === 'savings' ? 'Tiết kiệm' : targetFund === 'wallet' ? 'Số dư khả dụng' : 'Chỉ ghi sổ';
     const paymentRecord = {
       id: `pay_${Date.now()}`,
       amount: actualPay,
@@ -416,63 +308,6 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
       };
     }));
 
-    if (targetFund !== 'none' && setTransactions) {
-      const isLend = debtObj.type === 'lend';
-      let tx;
-      if (isLend) {
-        if (targetFund === 'savings') {
-          tx = {
-            id: `tx_pay_${Date.now()}`,
-            date: pDate || getTodayStr(),
-            type: 'Tiết kiệm',
-            fundAction: 'return',
-            category: 'Hoàn nợ vào tiết kiệm',
-            group: 'Tiết kiệm',
-            amount: actualPay,
-            method: 'Quỹ tiết kiệm',
-            note: `Thu nợ từ ${debtObj.person} → Hoàn quỹ tiết kiệm${pNote ? ` (${pNote})` : ''}`
-          };
-        } else {
-          tx = {
-            id: `tx_pay_${Date.now()}`,
-            date: pDate || getTodayStr(),
-            type: 'Thu',
-            category: 'Thu hồi nợ',
-            group: 'Thu nhập',
-            amount: actualPay,
-            method: 'Chuyển khoản',
-            note: `Thu nợ từ ${debtObj.person} → Số dư khả dụng${pNote ? ` (${pNote})` : ''}`
-          };
-        }
-      } else {
-        if (targetFund === 'savings') {
-          tx = {
-            id: `tx_pay_${Date.now()}`,
-            date: pDate || getTodayStr(),
-            type: 'Tiết kiệm',
-            fundAction: 'withdraw',
-            category: 'Rút tiết kiệm trả nợ',
-            group: 'Tiết kiệm',
-            amount: actualPay,
-            method: 'Quỹ tiết kiệm',
-            note: `Trích tiết kiệm trả nợ cho ${debtObj.person}${pNote ? ` (${pNote})` : ''}`
-          };
-        } else {
-          tx = {
-            id: `tx_pay_${Date.now()}`,
-            date: pDate || getTodayStr(),
-            type: 'Chi',
-            category: 'Trả nợ',
-            group: 'Thiết yếu',
-            amount: actualPay,
-            method: 'Chuyển khoản',
-            note: `Trả nợ cho ${debtObj.person}${pNote ? ` (${pNote})` : ''}`
-          };
-        }
-      }
-      setTransactions([tx, ...(transactions || [])]);
-    }
-
     if (isNowSettled) {
       sound.playChime();
       try {
@@ -483,16 +318,12 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
           colors: ['#10B981', '#3B82F6', '#A78BFA']
         });
       } catch {
-        // ignore if confetti fails
+        // ignore
       }
-      showToastMsg(
-        targetFund === 'none'
-          ? `Đã tất toán xong khoản với ${debtObj.person}! 🎉`
-          : `Đã tất toán ${debtObj.person} & cập nhật ${fundLabel}! 🎉`
-      );
+      showToastMsg(`Đã tất toán ${debtObj.person} → ${fundLabel}`);
     } else {
       sound.playClick();
-      showToastMsg(`Đã ghi nhận ${debtObj.type === 'lend' ? 'thu' : 'trả'} ${formatVND(actualPay)} (${fundLabel})`);
+      showToastMsg(`Đã ghi nhận ${formatVND(actualPay)} (${debtObj.person})`);
     }
   };
 
@@ -507,11 +338,11 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
   const handleQuickSettle = (d) => {
     const remaining = Math.max(0, (Number(d.amount) || 0) - (Number(d.paidAmount) || 0));
     if (remaining <= 0) return;
-    const defaultTarget = d.fundSource === 'savings' ? 'savings' : 'wallet';
-    const targetName = defaultTarget === 'savings' ? 'Quỹ tiết kiệm' : 'Số dư khả dụng';
+    const defaultTarget = d.fundSource || 'wallet';
+    const targetName = defaultTarget === 'savings' ? 'Sổ tiết kiệm' : defaultTarget === 'wallet' ? 'Số dư khả dụng' : 'Sổ nợ';
     const actionText = d.type === 'lend'
-      ? `thu đủ ${formatVND(remaining)} từ ${d.person} và hoàn về ${targetName}`
-      : `trả đủ ${formatVND(remaining)} cho ${d.person} từ ${targetName}`;
+      ? `thu đủ ${formatVND(remaining)} từ ${d.person} về ${targetName}`
+      : `trả đủ ${formatVND(remaining)} cho ${d.person}`;
     if (window.confirm(`Xác nhận đã ${actionText}?`)) {
       applyPayment(d, remaining, getTodayStr(), 'Tất toán 100%', defaultTarget);
     }
@@ -519,7 +350,7 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
 
   const handleReopenDebt = (d) => {
     sound.playClick();
-    if (window.confirm(`Mở lại khoản nợ với ${d.person} về trạng thái chưa trả?`)) {
+    if (window.confirm(`Mở lại khoản với ${d.person}?`)) {
       setDebts(debts.map(item => item.id === d.id ? {
         ...item,
         paidAmount: 0,
@@ -527,23 +358,15 @@ export default function DebtFlow({ debts, setDebts, transactions, setTransaction
         settledAt: null,
         payments: []
       } : item));
-      showToastMsg(`Đã mở lại khoản với ${d.person}`);
+      showToastMsg(`Đã mở lại: ${d.person}`);
     }
   };
 
   const handleDeleteDebt = (id) => {
     sound.playClick();
-    const target = debts.find(d => d.id === id);
-    if (window.confirm('Xoá khoản này khỏi sổ nợ (và hoàn lại giao dịch liên kết nếu có)?')) {
-      if (target && setTransactions) {
-        const currentTxs = transactions || [];
-        const oldTxIds = findRelatedDebtTxIds(currentTxs, target);
-        if (oldTxIds.size > 0) {
-          setTransactions(currentTxs.filter(t => !oldTxIds.has(t.id)));
-        }
-      }
+    if (window.confirm('Xoá khoản này khỏi sổ nợ?')) {
       setDebts(debts.filter(d => d.id !== id));
-      showToastMsg('Đã xoá khoản nợ');
+      showToastMsg('Đã xoá');
     }
   };
 
